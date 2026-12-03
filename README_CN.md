@@ -180,6 +180,10 @@ esp32-ir-finger-tracker/
 └── assets/                             # 效果预览图与内置 5 秒红外测试视频
 ```
 
+## 致谢
+
+特别感谢 **[@jerryhu07](https://github.com/jerryhu07)** 提出本项目的第一版原始构想，并提供了全部多视角与 ESP32 采集测试数据，为模型的训练与严格盲测评测奠定了基础。
+
 ## 开源协议
 
 MIT License —— 详见 [LICENSE](LICENSE)。

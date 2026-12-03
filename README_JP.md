@@ -180,6 +180,10 @@ esp32-ir-finger-tracker/
 └── assets/                             # プレビュー画像 & 5秒サンプル IR 動画
 ```
 
+## 謝辞
+
+本プロジェクトの初期バージョンのアイデアを考案し、学習および評価に使用したすべてのマルチビュー＆ESP32テストデータを提供してくださった **[@jerryhu07](https://github.com/jerryhu07)** 氏に心より感謝いたします。
+
 ## ライセンス
 
 MIT License —— 詳細は [LICENSE](LICENSE) を参照してください。

@@ -180,6 +180,10 @@ esp32-ir-finger-tracker/
 └── assets/                             # Preview images & 5s built-in IR demo clip
 ```
 
+## Acknowledgements
+
+Special thanks to **[@jerryhu07](https://github.com/jerryhu07)** for originating the first-version concept of this project and providing all the recorded multi-view & ESP32 datasets that made training and benchmarking possible.
+
 ## License
 
 MIT License — see [LICENSE](LICENSE).
