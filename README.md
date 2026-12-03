@@ -1,6 +1,10 @@
-# Quest 3 + ESP32 4-Finger Hand Tracking (V5)
+# esp32-ir-finger-tracker
 
-DIY **Valve Index–style 4-finger tracking** (Index / Middle / Ring / Pinky) for **Meta Quest 3** controllers using an ultra-cheap **ESP32-CAM / ESP32-S3-CAM** monochrome/IR camera.
+<p align="center">
+  <b>English</b> | <a href="README_CN.md">简体中文</a> | <a href="README_JP.md">日本語</a>
+</p>
+
+DIY **Valve Index–style 4-finger tracking** (Index / Middle / Ring / Pinky) for VR controllers (**Meta Quest 3**) using a low-cost **ESP32-CAM / ESP32-S3-CAM** monochrome/IR camera.
 
 > **Clone & Run in 60 seconds** — Pre-trained **ONNX FP16** (`9.3 MB`) and **Apple CoreML FP16** (`9.2 MB`) weights + a 5-second IR sample clip are included. **Zero PyTorch dependency** required for live inference.
 
@@ -17,8 +21,8 @@ DIY **Valve Index–style 4-finger tracking** (Index / Middle / Ring / Pinky) fo
 - **Single-Model Right / Left / Dual-Hand Support**:
   - One shared **4.65M-param** model runs Right hand, Left hand (auto-mirrored IR input + true anatomical Left 3D skeleton, `0.000000°` parity error), or **Dual-Hand live simultaneously** with independent per-hand GRU memory.
 - **Zero-Lag & Ultra-Fast**:
-  - **ONNX FP16 (CPU, Win/Mac/Linux)**: `~4.7 ms` (**~213 FPS** single-hand / **~108 FPS** dual-hand)
-  - **Apple CoreML FP16 (M4)**: `0.54 ms` per hand (**~924 FPS** dual-hand)
+  - **ONNX FP16 (CPU, Win/Mac/Linux)**: `~4.5 ms` (**~220 FPS** single-hand / **~110 FPS** dual-hand)
+  - **Apple CoreML FP16 (M4)**: `0.56 ms` per hand (**~890 FPS** dual-hand)
 - **Plug-and-Play Ecosystem Integration**:
   - Real-time **UDP JSON** streaming (`--udp 127.0.0.1:9000`) for Unity, Unreal, VRChat OSC, and SteamVR drivers.
   - Lock-exposure, zero-flicker **ESP32-S3 / ESP32-CAM** firmware included (`firmware/esp32_quest3_handcam/`).
@@ -31,7 +35,7 @@ DIY **Valve Index–style 4-finger tracking** (Index / Middle / Ring / Pinky) fo
 ```bash
 pip install -r requirements.txt
 ```
-*(Optional on Apple Silicon Macs for 1,800+ FPS CoreML backend: `pip install coremltools`)*
+*(Optional on Apple Silicon Macs for 1,700+ FPS CoreML backend: `pip install coremltools`)*
 
 ### 2. Run built-in 5-second demo immediately
 ```bash
@@ -157,7 +161,7 @@ See [firmware/esp32_quest3_handcam/esp32_quest3_handcam.ino](firmware/esp32_ques
 ## Repository Structure
 
 ```text
-quest3-esp32-hand-tracking/
+esp32-ir-finger-tracker/
 ├── run_live.py                         # Zero-PyTorch live tracker (Right / Left / Dual + UDP)
 ├── quest3_hand/
 │   ├── model.py                        # Quest3HandV5Net + ONNX / CoreML export wrappers

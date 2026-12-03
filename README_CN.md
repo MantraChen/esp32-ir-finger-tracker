@@ -1,0 +1,185 @@
+# esp32-ir-finger-tracker
+
+<p align="center">
+  <a href="README.md">English</a> | <b>简体中文</b> | <a href="README_JP.md">日本語</a>
+</p>
+
+基于超低成本 **ESP32-CAM / ESP32-S3-CAM** 红外/灰度单目摄像头，为 **Meta Quest 3** 等 VR 手柄打造的 DIY **类 Valve Index 四指独立追踪方案**（食指 / 中指 / 无名指 / 小指）。
+
+> **60 秒克隆即跑** —— 仓库已内置训练好的 **ONNX FP16**（`9.3 MB`）与 **Apple CoreML FP16**（`9.2 MB`）模型权重以及 5 秒红外测试视频，实时推理**完全不需要安装 PyTorch**。
+
+![双手同屏实时追踪界面预览](assets/dual_live_preview.jpg)
+
+---
+
+## 核心亮点
+
+- **官方盲测高精度（`E1` & `E2`，共 4,956 帧完全未见数据）**：
+  - 平均弯曲误差 **`4.61° – 4.96°`**（相关系数 **`r = 0.953 – 0.955`**）
+  - 手指严重交错遮挡（Overlap）误差 **`5.01° – 5.40°`**，高速甩指 **`5.60°`**
+  - 实时输出 **4 维弯曲度（`curl01` / `curl_deg`）**、**12 维解耦单关节角度（`MCP / PIP / DIP`）** 以及 **3 维指间展指角（`splay_deg`）**
+- **一模两用：支持单右手 / 单左手 / 左右手同屏双开**：
+  - 仅用单个 **4.65M 参数**模型，左右手共享权重、各自维护独立 GRU 记忆状态与滤波参数；左手自动水平镜像输入并渲染真·解剖左手 3D 骨架（左右镜像一致性误差 **`0.000000°`**）。
+- **零延迟 & 极速端侧推理**：
+  - **ONNX FP16（Win / Mac / Linux 纯 CPU）**：单手 **`~4.5 ms`（~220 FPS）**，双手同跑合 **~110 FPS**
+  - **Apple CoreML FP16（Mac Apple Silicon M4）**：单手 **`0.56 ms`**，双手同跑合 **~890 FPS**
+- **开箱即用生态对接**：
+  - 支持 **UDP JSON 实时推流**（`--udp 127.0.0.1:9000`），轻松接入 Unity / Unreal / VRChat OSC / SteamVR 驱动。
+  - 附带锁定曝光、杜绝红外闪烁的 **ESP32-S3 / ESP32-CAM** 固件（`firmware/esp32_quest3_handcam/`）。
+
+---
+
+## 1 分钟极速试跑（零 PyTorch 依赖）
+
+### 1. 安装极简运行依赖
+```bash
+pip install -r requirements.txt
+```
+*（Mac Apple Silicon 想跑 1,700+ FPS CoreML 加速，可选安装：`pip install coremltools`）*
+
+### 2. 用内置 5 秒测试视频直接验装
+```bash
+# 单右手测试
+python run_live.py --demo --hand right --loop
+
+# 单左手测试（自动镜像 + 真·左手 3D 骨架）
+python run_live.py --demo --hand left --loop
+
+# 左右手同屏双开测试
+python run_live.py --demo --dual --loop
+
+# Mac Apple Silicon 极速 CoreML 模式（可与以上任意参数组合）
+python run_live.py --demo --dual --loop --backend coreml
+```
+
+### 3. 接入真实 ESP32 红外摄像头 + UDP 推流
+```bash
+# 单左手接 ESP32
+python run_live.py --hand left --source http://192.168.1.101:81/stream
+
+# 左右手双 ESP32 同时追踪 + UDP 广播 JSON
+python run_live.py --dual \
+  --left_source  http://192.168.1.101:81/stream \
+  --right_source http://192.168.1.102:81/stream \
+  --udp 127.0.0.1:9000
+```
+
+另开终端测试接收 UDP JSON 数据：
+```bash
+python scripts/udp_receiver_demo.py --port 9000
+```
+
+### 实时窗口快捷键（试装调角度免重启）
+| 按键 | 功能说明 |
+| :---: | :--- |
+| `l` | 循环切换**左手**镜像方向（`NONE / H-FLIP / V-FLIP / 180`） |
+| `r` | 循环切换**右手**镜像方向（`NONE / H-FLIP / V-FLIP / 180`） |
+| `f` | 单手模式下切换当前手镜像方向 |
+| `t` | 旋转画面 `90°`（适配任意侧装/竖装 PCB 朝向） |
+| `s` | 开关 `VelocityAdaptiveSpring` 速度自适应弹簧滤波 |
+| `Space` | 重置 GRU 时序隐藏状态 |
+| `q` / `ESC` | 退出程序 |
+
+> **安装对齐提示**：运行中按 `l` / `r` / `t`，将每只手的 IR 预览调成标准姿态——**手柄握把在左下角、指尖向右伸展（食指在下、小指在上）**即可。
+
+---
+
+## 模型架构（`Quest3HandV5Net`）
+
+```mermaid
+flowchart LR
+    A["红外图像 (192x256)<br/>+ CoordConv (X, Y)"] --> B["MobileNetV3-Large<br/>多尺度 FPN (24x32)"]
+    B --> C["四指空间注意力池化<br/>(食 / 中 / 无名 / 小指)"]
+    C --> D["4-Token Transformer<br/>手指遮挡交互模块"]
+    D --> E["单帧视觉直出头<br/>(零因果滞后姿态)"]
+    D --> F["2 层 dt-GRU<br/>(融合真实帧间隔 dt)"]
+    E --> G["门控残差融合<br/>mu = vis + gate * delta_gru<br/>+ 不确定度 sigma"]
+    F --> G
+    G --> H["速度自适应弹簧滤波<br/>& 无万向节锁 3D 骨架"]
+```
+
+- **为什么放弃全局平均池化（GAP）？** 为食指、中指、无名指、小指分别学习一张专属空间注意力热力图，防止前排手指特征淹没被遮挡的后排无名指与小指。
+- **为什么用视觉直连残差 + 门控 `dt-GRU`？** 纯 RNN/GRU 在快速动作时会引入 1~2 帧因果滞后；单帧视觉直出叠加门控时序修正，既能做到**快甩零拖影**，又能在短暂遮挡与 Wi-Fi 丢帧时保持丝滑记忆。
+- **为什么专注四指而不强做大拇指？** Quest 3 手柄底装红外视角下，大拇指长期被握把和面板严重遮挡；专注纯净四指主干可彻底避免负迁移，把四指精度与稳定性推到极限。
+
+---
+
+## 官方盲测成绩（`E1` & `E2`）
+
+基于 **25 段（66,492 帧）** 双视角（iPhone + Mac）**WiLoR** 3D 真值融合 + 硬件时间戳对齐数据训练，并在 **2 段完全未参与训练的盲测数据（`E1`、`E2` 共 4,956 帧）** 上严格评测：
+
+| 模型 | 参数量 | `E1` 弯曲 MAE | `E1` 平均 `r` | `E1` 遮挡 MAE | `E2` 弯曲 MAE | `E2` 平均 `r` | `E2` 快速动作 MAE |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`V5-MNV3`（默认冠军）** | **4.65M** | **4.96°** | **0.9551** | **5.01°** | **4.61°** | **0.9529** | **5.60°** |
+| `V5-ConvNeXt-Atto` | 4.97M | 5.75° | 0.9370 | 6.13° | 6.04° | 0.9200 | 7.29° |
+
+![官方盲测对比图](assets/showdown_benchmark.png)
+
+### 四指空间注意力热力图 & 盲测逐帧实拍对比
+| 四指空间注意力热力图（`E1`） | 纯净四指盲测瞬间对比（`E1/E2`） |
+| :---: | :---: |
+| ![四指空间注意力热力图](assets/attention_maps.jpg) | ![纯净四指盲测对比](assets/clean4_verify_strip.jpg) |
+
+---
+
+## 自行训练与模型导出
+
+安装完整训练依赖：
+```bash
+pip install -r requirements-train.txt
+```
+
+训练 `Quest3HandV5Net`：
+```bash
+python scripts/train.py \
+  --data_dir data/dataset_v5 \
+  --out_dir checkpoints_v5 \
+  --backbone mobilenetv3_large_100 \
+  --epochs 18
+```
+
+导出跨平台 **ONNX FP32/FP16** 与 **Apple CoreML FP16**：
+```bash
+python scripts/export_models.py \
+  --ckpt checkpoints_v5/v5_mnv3.pt \
+  --out_dir models \
+  --tag v5_mnv3
+```
+*（Linux / Windows 环境请加上 `--skip_coreml`。）*
+
+---
+
+## ESP32 红外摄像头固件
+
+源码位于 [firmware/esp32_quest3_handcam/esp32_quest3_handcam.ino](firmware/esp32_quest3_handcam/esp32_quest3_handcam.ino)：
+- 支持 **Seeed XIAO ESP32-S3 Sense** 与 **AI Thinker ESP32-CAM**
+- 强制关闭自动曝光（`AEC=0`）与自动增益（`AGC=0`），开启灰度直出，彻底消除手指张合时的红外画面亮度抽动
+- 同时提供 **HTTP MJPEG**（`http://<ESP32_IP>:81/stream`）和低延迟 **UDP 分片 JPEG** 推流，并支持 HTTP 在线微调曝光/补光（`/control?aec=260&gain=6&led=64`）
+
+---
+
+## 仓库目录结构
+
+```text
+esp32-ir-finger-tracker/
+├── run_live.py                         # 零 PyTorch 实时追踪入口（右手 / 左手 / 双手 + UDP）
+├── quest3_hand/
+│   ├── model.py                        # Quest3HandV5Net + ONNX / CoreML 导出封装
+│   ├── filtering.py                    # VelocityAdaptiveSpring 速度自适应弹簧滤波器
+│   ├── kinematics.py                   # 有符号矢状面弯曲角、防万向节锁 3D FK 与渲染
+│   └── augment.py                      # 红外前景分割与 GPU 域随机化增强
+├── scripts/
+│   ├── train.py                        # V5 多目标训练管线
+│   ├── export_models.py                # ONNX FP32/FP16 与 Apple CoreML FP16 导出工具
+│   └── udp_receiver_demo.py            # 极简 UDP JSON 客户端接收示例
+├── firmware/
+│   └── esp32_quest3_handcam/           # 锁定曝光无频闪 ESP32-S3 / ESP32-CAM 固件
+├── models/
+│   ├── quest3_hand_v5_mnv3_fp16.onnx   # 跨平台 FP16 ONNX 权重（9.3 MB）
+│   └── quest3_hand_v5_mnv3.mlpackage/  # Apple Silicon CoreML FP16 权重（9.2 MB）
+└── assets/                             # 效果预览图与内置 5 秒红外测试视频
+```
+
+## 开源协议
+
+MIT License —— 详见 [LICENSE](LICENSE)。
