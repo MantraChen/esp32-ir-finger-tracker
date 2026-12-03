@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Training datasets, checkpoints & local logs
+/data/
+/checkpoints*/
+/reports*/
+*.pt
+*.pth
+*.npz
+*.npy
+*.zip
+*.tar.gz
+*.mov
+*.avi
+!assets/sample_e1_5s.mp4
