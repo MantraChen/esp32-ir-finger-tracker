@@ -60,18 +60,18 @@ class V5SharedBackend:
         if backend == "coreml":
             import coremltools as ct
 
-            path = model_path or os.path.join(MODELS_DIR, "quest3_hand_v5_mnv3.mlpackage")
+            path = model_path or os.path.join(MODELS_DIR, "quest3_hand_v6_mnv4_medium.mlpackage")
             if not os.path.exists(path):
                 sys.exit(f"[ERROR] CoreML model not found: {path}")
             self.mlmodel = ct.models.MLModel(path)
-            print(f"[V5] Loaded CoreML FP16 model: {path}")
+            print(f"[V6] Loaded CoreML FP16 model: {path}")
         else:
             import onnxruntime as ort
 
             default_name = (
-                "quest3_hand_v5_mnv3_fp32.onnx"
+                "quest3_hand_v6_mnv4_medium_fp32.onnx"
                 if backend == "onnx_fp32"
-                else "quest3_hand_v5_mnv3_fp16.onnx"
+                else "quest3_hand_v6_mnv4_medium_fp16.onnx"
             )
             path = model_path or os.path.join(MODELS_DIR, default_name)
             if not os.path.exists(path):
@@ -83,7 +83,7 @@ class V5SharedBackend:
                 else ["CPUExecutionProvider"]
             )
             self.sess = ort.InferenceSession(path, providers=provs)
-            print(f"[V5] Loaded ONNX model: {path} | providers={self.sess.get_providers()}")
+            print(f"[V6] Loaded ONNX model: {path} | providers={self.sess.get_providers()}")
 
     def infer(self, x: np.ndarray, dt_arr: np.ndarray, h_in: np.ndarray):
         if self.backend == "coreml":

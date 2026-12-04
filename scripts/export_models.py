@@ -43,13 +43,13 @@ def main():
     parser.add_argument("--ckpt", required=True, help="Path to trained .pt checkpoint")
     parser.add_argument("--backbone", default=None, help="Override backbone name (default: read from checkpoint)")
     parser.add_argument("--out_dir", default="models", help="Output directory")
-    parser.add_argument("--tag", default="v5_mnv3", help="Output filename stem tag")
+    parser.add_argument("--tag", default="v6_mnv4_medium", help="Output filename stem tag")
     parser.add_argument("--skip_coreml", action="store_true", help="Skip Apple CoreML export")
     args = parser.parse_args()
 
     os.makedirs(args.out_dir, exist_ok=True)
     ckpt = torch.load(args.ckpt, map_location="cpu", weights_only=False)
-    bb = args.backbone or ckpt.get("backbone", "mobilenetv3_large_100")
+    bb = args.backbone or ckpt.get("backbone", "mobilenetv4_conv_medium.e500_r256_in1k")
 
     model = Quest3HandV5Net(backbone=bb, pretrained=False).eval()
     model.load_state_dict(ckpt["state_dict"])
@@ -78,7 +78,12 @@ def main():
     fp16_p = os.path.join(args.out_dir, f"quest3_hand_{args.tag}_fp16.onnx")
     m32 = onnx.load(fp32_p)
     block = [n.name for n in m32.graph.node if "finger_interact" in n.name]
-    onnx.save(onnx_fp16.convert_float_to_float16(m32, keep_io_types=True, node_block_list=block), fp16_p)
+    onnx.save(
+        onnx_fp16.convert_float_to_float16(
+            m32, keep_io_types=True, node_block_list=block, min_positive_val=1e-7, max_finite_val=1e4
+        ),
+        fp16_p,
+    )
     bench_onnx(fp16_p, x0.numpy(), dt0.numpy(), h0.numpy(), ref_mu_np)
 
     if not args.skip_coreml:

@@ -6,7 +6,7 @@
 
 DIY **Valve Index–style 4-finger tracking** (Index / Middle / Ring / Pinky) for VR controllers (**Meta Quest 3**) using a low-cost **ESP32-CAM / ESP32-S3-CAM** monochrome/IR camera.
 
-> **Clone & Run in 60 seconds** — Pre-trained **ONNX FP16** (`9.3 MB`) and **Apple CoreML FP16** (`9.2 MB`) weights + a 5-second IR sample clip are included. **Zero PyTorch dependency** required for live inference.
+> **Clone & Run in 60 seconds** — Pre-trained **V6-MNV4-Medium** weights in **ONNX FP16** (`17.4 MB`) and **Apple CoreML FP16** (`17.3 MB`) + a 5-second IR sample clip are included. **Zero PyTorch dependency** required for live inference.
 
 ![Dual-Hand Live Tracking Preview](assets/dual_live_preview.jpg)
 
@@ -15,14 +15,16 @@ DIY **Valve Index–style 4-finger tracking** (Index / Middle / Ring / Pinky) fo
 ## Highlights
 
 - **High Accuracy on Unseen Official Holdout (`E1` & `E2`, 4,956 frames)**:
-  - Mean curl MAE **`4.61° – 4.96°`** (`r = 0.953 – 0.955`)
-  - Heavy finger overlap / occlusion MAE **`5.01° – 5.40°`**, fast flicks **`5.60°`**
+  - Mean curl MAE **`4.21° – 4.64°`** (`r = 0.959 – 0.960`, Ring `r = 0.9657`, Pinky `r = 0.9628`)
+  - Heavy finger overlap / occlusion MAE **`4.68° – 4.84°`**, Splay **`7.31° – 8.81°`**
   - Outputs **4D curl (`curl01` / `curl_deg`)**, **12D decoupled joint angles (`MCP / PIP / DIP`)**, and **3D inter-finger splay (`splay_deg`)**
 - **Single-Model Right / Left / Dual-Hand Support**:
-  - One shared **4.65M-param** model runs Right hand, Left hand (auto-mirrored IR input + true anatomical Left 3D skeleton, `0.000000°` parity error), or **Dual-Hand live simultaneously** with independent per-hand GRU memory.
+  - One shared **8.89M-param** model runs Right hand, Left hand (auto-mirrored IR input + true anatomical Left 3D skeleton, `0.000000°` parity error), or **Dual-Hand live simultaneously** with independent per-hand GRU memory.
 - **Zero-Lag & Ultra-Fast**:
-  - **ONNX FP16 (CPU, Win/Mac/Linux)**: `~4.5 ms` (**~220 FPS** single-hand / **~110 FPS** dual-hand)
-  - **Apple CoreML FP16 (M4)**: `0.56 ms` per hand (**~890 FPS** dual-hand)
+  - **ONNX FP16 (CPU, Win/Mac/Linux)**: `~10 ms` (**~96–114 FPS** single-hand CPU, zero PyTorch)
+  - **Apple CoreML FP16 (M4)**: `0.92 ms` per hand (**1,081 FPS** single-hand / **~540 FPS** dual-hand)
+- **Cross-Person / Cross-Mount Physics Domain Randomization**:
+  - Trained with 3D perspective tilt, anisotropic finger width/length scaling, synthetic IR backgrounds, directional motion blur, specular glare, ESP32 low-bitrate artifacts, and Model EMA.
 - **Plug-and-Play Ecosystem Integration**:
   - Real-time **UDP JSON** streaming (`--udp 127.0.0.1:9000`) for Unity, Unreal, VRChat OSC, and SteamVR drivers.
   - Lock-exposure, zero-flicker **ESP32-S3 / ESP32-CAM** firmware included (`firmware/esp32_quest3_handcam/`).
@@ -108,10 +110,12 @@ flowchart LR
 
 Trained on **25 takes (66,492 frames)** of dual-view (iPhone + Mac) **WiLoR** 3D ground truth fused with hardware timestamps, evaluated strictly on **2 untouched holdout takes (`E1`, `E2` = 4,956 frames)**.
 
-| Model | Params | `E1` Curl MAE | `E1` Mean `r` | `E1` Overlap MAE | `E2` Curl MAE | `E2` Mean `r` | `E2` Fast MAE |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`V5-MNV3` (Default)** | **4.65M** | **4.96°** | **0.9551** | **5.01°** | **4.61°** | **0.9529** | **5.60°** |
-| `V5-ConvNeXt-Atto` | 4.97M | 5.75° | 0.9370 | 6.13° | 6.04° | 0.9200 | 7.29° |
+| Model | Params | `E1` Curl MAE | `E1` Mean `r` | `E1` Overlap | `E2` Curl MAE | `E2` Mean `r` | `E2` Overlap | CoreML (M4) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`V6-MNV4-Medium` (Default)** | **8.89M** | **4.64°** | **0.9591** | **4.84°** | **4.21°** | **0.9599** | **4.68°** | **0.92 ms (1081 FPS)** |
+| `V6-MNV3-Large` (Ultra-Light) | 4.65M | 4.72° | 0.9571 | 4.81° | 4.82° | 0.9513 | 4.72° | 0.64 ms (1558 FPS) |
+| `V5-MNV3-Large` (Prev Baseline) | 4.65M | 4.96° | 0.9551 | 5.01° | 4.61° | 0.9529 | 5.40° | 0.56 ms (1780 FPS) |
+| `V5-ConvNeXt-Atto` | 4.97M | 5.75° | 0.9370 | 6.13° | 6.04° | 0.9200 | 6.76° | — |
 
 ![Holdout Benchmark Comparison](assets/showdown_benchmark.png)
 
@@ -175,8 +179,8 @@ esp32-ir-finger-tracker/
 ├── firmware/
 │   └── esp32_quest3_handcam/           # Lock-exposure ESP32-S3 / ESP32-CAM firmware
 ├── models/
-│   ├── quest3_hand_v5_mnv3_fp16.onnx   # Cross-platform FP16 ONNX weights (9.3 MB)
-│   └── quest3_hand_v5_mnv3.mlpackage/  # Apple Silicon CoreML FP16 weights (9.2 MB)
+│   ├── quest3_hand_v6_mnv4_medium_fp16.onnx   # Cross-platform FP16 ONNX weights (17.4 MB)
+│   └── quest3_hand_v6_mnv4_medium.mlpackage/  # Apple Silicon CoreML FP16 weights (17.3 MB)
 └── assets/                             # Preview images & 5s built-in IR demo clip
 ```
 

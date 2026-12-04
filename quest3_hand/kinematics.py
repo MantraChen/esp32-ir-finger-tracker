@@ -127,7 +127,7 @@ def fk_clean4(
 def render_hand_3d(pts: np.ndarray, side: str = "right", w: int = 340, h: int = 340, pitch_deg: float = 20.0) -> np.ndarray:
     """Render 21-joint 3D skeleton onto a BGR OpenCV image."""
     yaw_deg = +46.0 if side == "left" else -46.0
-    title = f"V5 Live 3D {'LEFT' if side == 'left' else 'RIGHT'} Hand"
+    title = f"V6 Live 3D {'LEFT' if side == 'left' else 'RIGHT'} Hand"
     canvas = np.zeros((h, w, 3), dtype=np.uint8)
     grad = np.linspace(18, 34, h, dtype=np.uint8)[:, None]
     canvas[:, :, 0], canvas[:, :, 1], canvas[:, :, 2] = grad, grad + 3, grad + 6

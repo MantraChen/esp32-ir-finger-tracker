@@ -56,14 +56,15 @@ class FingerInteractionBlock(nn.Module):
 
 class Quest3HandV5Net(nn.Module):
     """
-    V5 Clean 4-Finger Signed-Flexion + Decoupled Joint + Signed-Splay Network
+    V5/V6 Clean 4-Finger Signed-Flexion + Decoupled Joint + Signed-Splay Network
     with optional Frozen-Trunk Isolated Pinch Head (`pinch_head`).
-    Supports both `mobilenetv3_large_100` (4.65M, champion) and `convnext_atto` (4.97M).
+    Supports `mobilenetv4_conv_medium.e500_r256_in1k` (8.89M, V6 champion),
+    `mobilenetv3_large_100` (4.65M, V5/V6 ultra-light), and `convnext_atto` (4.97M).
     """
 
     def __init__(
         self,
-        backbone: str = "mobilenetv3_large_100",
+        backbone: str = "mobilenetv4_conv_medium.e500_r256_in1k",
         fpn_dim: int = 144,
         token_dim: int = 112,
         hidden_dim: int = 224,
@@ -80,7 +81,7 @@ class Quest3HandV5Net(nn.Module):
         self.register_buffer("coord_in", make_coord_grid(192, 256))
         self.register_buffer("coord_fpn", make_coord_grid(24, 32))
 
-        out_idx = (1, 2, 3) if "convnext" in backbone else (2, 3, 4)
+        out_idx = (1, 2, 3) if ("convnext" in backbone or "repvit" in backbone or "caformer" in backbone) else (2, 3, 4)
         self.encoder = timm.create_model(
             backbone,
             pretrained=pretrained,

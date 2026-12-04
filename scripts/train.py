@@ -213,7 +213,11 @@ def main():
     parser = argparse.ArgumentParser(description="Train Quest3HandV5Net")
     parser.add_argument("--data_dir", default="data/dataset_v5", help="Directory containing V5 .npz takes & metadata.json")
     parser.add_argument("--out_dir", default="checkpoints_v5", help="Output directory for checkpoints")
-    parser.add_argument("--backbone", choices=["mobilenetv3_large_100", "convnext_atto"], default="mobilenetv3_large_100")
+    parser.add_argument(
+        "--backbone",
+        choices=["mobilenetv4_conv_medium.e500_r256_in1k", "mobilenetv3_large_100", "convnext_atto"],
+        default="mobilenetv4_conv_medium.e500_r256_in1k",
+    )
     parser.add_argument("--run_name", default=None, help="Checkpoint stem name")
     parser.add_argument("--epochs", type=int, default=18, help="Stage-1 4-finger pose epochs")
     parser.add_argument("--epochs_pinch", type=int, default=8, help="Stage-2 frozen-trunk pinch epochs (0 to skip)")
