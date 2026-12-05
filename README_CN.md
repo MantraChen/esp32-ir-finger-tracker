@@ -6,7 +6,7 @@
 
 基于超低成本 **ESP32-CAM / ESP32-S3-CAM** 红外/灰度单目摄像头，为 **Meta Quest 3** 等 VR 手柄打造的 DIY **类 Valve Index 四指独立追踪方案**（食指 / 中指 / 无名指 / 小指）。
 
-> **60 秒克隆即跑** —— 仓库已内置最新 **V6-MNV4-Medium** 冠军权重（**ONNX FP16 `17.4 MB`** + **Apple CoreML FP16 `17.3 MB`**）以及 5 秒红外测试视频，实时推理**完全不需要安装 PyTorch**。
+> **60 秒克隆即跑** —— 仓库已内置冠军旗舰 **V6-MNV4-Medium**（`ONNX FP16 17.4 MB` + `Apple CoreML FP16 17.3 MB`）、纯 CPU 双手高速版 **V6-MNV3-Large**（`ONNX FP16 9.3 MB`）以及 5 秒红外测试视频，实时推理**完全不需要安装 PyTorch**。
 
 ![双手同屏实时追踪界面预览](assets/dual_live_preview.jpg)
 
@@ -20,9 +20,9 @@
   - 实时输出 **4 维弯曲度（`curl01` / `curl_deg`）**、**12 维解耦单关节角度（`MCP / PIP / DIP`）** 以及 **3 维指间展指角（`splay_deg`）**
 - **一模两用：支持单右手 / 单左手 / 左右手同屏双开**：
   - 仅用单个 **8.89M 参数**模型，左右手共享权重、各自维护独立 GRU 记忆状态与滤波参数；左手自动水平镜像输入并渲染真·解剖左手 3D 骨架（左右镜像一致性误差 **`0.000000°`**）。
-- **零延迟 & 极速端侧推理**：
-  - **ONNX FP16（Win / Mac / Linux 纯 CPU）**：单手 **`~10 ms`（~96–114 FPS）**
-  - **Apple CoreML FP16（Mac Apple Silicon M4）**：单手 **`0.92 ms`（1,081 FPS）**，双手同跑合 **~540 FPS**
+- **零延迟、P0 稳态优化 & 跨平台智能路由（`--backend auto`）**：
+  - **自动选优**：Apple Silicon 自动启用 **CoreML FP16 `V6-MNV4`**（`0.73–0.92 ms`，**1,080–1,370 FPS**）；独显自动走 **CUDA/DirectML FP16 `V6-MNV4`**；纯 CPU 双手模式自动路由至 **`V6-MNV3 ONNX FP16`**（`4.97 ms/手`，双手 **94–100 FPS**），彻底避开纯 CPU FP16 尾延迟。
+  - **高弯曲展指门控 + 校准置信度**：C¹ 平滑展指门控将握拳万向节锁抖动直降 **37%–43%**（张手精度几乎无损 `<0.03°`）；温度标定 `sigma_deg`（`ECE 1.68° → 0.38°`）与逐指 `confidence` 实时通过 UDP JSON 广播。
 - **V6 物理级抗换人 / 抗歪装增强**：
   - 加入 3D 透视倾角扰动、各向异性手指粗细拉伸、随机房间背景替换、方向运动模糊、红外反光光斑、ESP32 低码率伪影与 Model EMA。
 - **开箱即用生态对接**：
@@ -79,6 +79,7 @@ python scripts/udp_receiver_demo.py --port 9000
 | `f` | 单手模式下切换当前手镜像方向 |
 | `t` | 旋转画面 `90°`（适配任意侧装/竖装 PCB 朝向） |
 | `s` | 开关 `VelocityAdaptiveSpring` 速度自适应弹簧滤波 |
+| `g` | 开关高弯曲展指角万向节锁门控（Curl-Gated Splay） |
 | `Space` | 重置 GRU 时序隐藏状态 |
 | `q` / `ESC` | 退出程序 |
 

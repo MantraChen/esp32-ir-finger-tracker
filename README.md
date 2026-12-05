@@ -6,7 +6,7 @@
 
 DIY **Valve Index–style 4-finger tracking** (Index / Middle / Ring / Pinky) for VR controllers (**Meta Quest 3**) using a low-cost **ESP32-CAM / ESP32-S3-CAM** monochrome/IR camera.
 
-> **Clone & Run in 60 seconds** — Pre-trained **V6-MNV4-Medium** weights in **ONNX FP16** (`17.4 MB`) and **Apple CoreML FP16** (`17.3 MB`) + a 5-second IR sample clip are included. **Zero PyTorch dependency** required for live inference.
+> **Clone & Run in 60 seconds** — Pre-trained **V6-MNV4-Medium** (`ONNX FP16 17.4 MB` + `Apple CoreML FP16 17.3 MB`) and pure-CPU dual-hand **V6-MNV3-Large** (`ONNX FP16 9.3 MB`) + a 5-second IR sample clip are included. **Zero PyTorch dependency** required for live inference.
 
 ![Dual-Hand Live Tracking Preview](assets/dual_live_preview.jpg)
 
@@ -20,9 +20,9 @@ DIY **Valve Index–style 4-finger tracking** (Index / Middle / Ring / Pinky) fo
   - Outputs **4D curl (`curl01` / `curl_deg`)**, **12D decoupled joint angles (`MCP / PIP / DIP`)**, and **3D inter-finger splay (`splay_deg`)**
 - **Single-Model Right / Left / Dual-Hand Support**:
   - One shared **8.89M-param** model runs Right hand, Left hand (auto-mirrored IR input + true anatomical Left 3D skeleton, `0.000000°` parity error), or **Dual-Hand live simultaneously** with independent per-hand GRU memory.
-- **Zero-Lag & Ultra-Fast**:
-  - **ONNX FP16 (CPU, Win/Mac/Linux)**: `~10 ms` (**~96–114 FPS** single-hand CPU, zero PyTorch)
-  - **Apple CoreML FP16 (M4)**: `0.92 ms` per hand (**1,081 FPS** single-hand / **~540 FPS** dual-hand)
+- **Zero-Lag, P0-Stabilized & Ultra-Fast (`--backend auto`)**:
+  - **Smart Backend Auto-Routing**: automatically picks **Apple CoreML FP16 `V6-MNV4`** (`0.73–0.92 ms`, **1,080–1,370 FPS**) on Apple Silicon, **CUDA/DirectML FP16 `V6-MNV4`** on GPU, and **ONNX FP16 `V6-MNV3`** (`4.97 ms/hand`, **94–100 FPS dual-hand**) on pure-CPU hosts to avoid CPU FP16 tail latency.
+  - **Curl-Gated Splay & Calibrated Uncertainty**: C¹ smoothstep splay curl-gating cuts fist gimbal-lock jitter by **37–43%** (with `<0.03°` impact on open-hand splay); temperature-scaled `sigma_deg` (`ECE 1.68° → 0.38°`) and per-finger `confidence` (`[0, 1]`) stream live over UDP JSON.
 - **Cross-Person / Cross-Mount Physics Domain Randomization**:
   - Trained with 3D perspective tilt, anisotropic finger width/length scaling, synthetic IR backgrounds, directional motion blur, specular glare, ESP32 low-bitrate artifacts, and Model EMA.
 - **Plug-and-Play Ecosystem Integration**:
@@ -79,6 +79,7 @@ python scripts/udp_receiver_demo.py --port 9000
 | `f` | Cycle mirror mode in single-hand mode |
 | `t` | Rotate camera orientation by `90°` increments (matches any PCB mounting angle) |
 | `s` | Toggle `VelocityAdaptiveSpring` smoothing |
+| `g` | Toggle high-curl splay gimbal-lock gating |
 | `Space` | Reset GRU hidden state |
 | `q` / `ESC` | Quit |
 

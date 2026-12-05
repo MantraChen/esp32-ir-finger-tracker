@@ -1,6 +1,12 @@
-"""Quest 3 + ESP32 IR 4-Finger Hand Tracking (V5)."""
+"""Quest 3 + ESP32 IR 4-Finger Hand Tracking (V6)."""
 
-from .filtering import VelocityAdaptiveSpring
+from .filtering import (
+    DEFAULT_SIGMA_TAU,
+    VelocityAdaptiveSpring,
+    calibrate_sigma,
+    gate_splay_by_curl,
+    sigma_to_confidence,
+)
 from .kinematics import (
     FINGER_COLORS,
     FINGER_NAMES,
@@ -15,7 +21,11 @@ from .kinematics import (
 __all__ = [
     "FINGER_NAMES",
     "FINGER_COLORS",
+    "DEFAULT_SIGMA_TAU",
     "VelocityAdaptiveSpring",
+    "calibrate_sigma",
+    "gate_splay_by_curl",
+    "sigma_to_confidence",
     "signed_finger_joints",
     "signed_flexion",
     "compute_signed_splay_deg",
