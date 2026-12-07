@@ -91,7 +91,7 @@ python scripts/udp_receiver_demo.py --port 9000
 
 ```mermaid
 flowchart LR
-    A["IR画像 (192x256)<br/>+ CoordConv (X, Y)"] --> B["MobileNetV3-Large<br/>マルチスケール FPN (24x32)"]
+    A["IR画像 (192x256)<br/>+ CoordConv (X, Y)"] --> B["MobileNetV4-Medium / MNV3-Large<br/>マルチスケール FPN (24x32)"]
     B --> C["4本指空間アテンション<br/>(人差し指/中指/薬指/小指)"]
     C --> D["4-Token Transformer<br/>指間オクルージョン推論"]
     D --> E["単一フレーム直結ヘッド<br/>(ゼロ遅延ベース姿勢)"]
@@ -129,12 +129,23 @@ flowchart LR
 
 ## 学習 ＆ モデルエクスポート
 
+> **プライバシーについて**：本リポジトリには生の撮影動画や学習用データセットは一切含まれていません。学習コード、ファームウェア、推論ランタイム、学習済みデプロイモデルのみを公開しています。
+
 学習用の全依存関係をインストール：
 ```bash
 pip install -r requirements-train.txt
 ```
 
-`Quest3HandV5Net` の学習：
+**V6 学習パイプライン**（物理ドメインランダム化・双方向教師蒸留対応、Colab A100/H100 ノートブックは `training/` を参照）：
+```bash
+python training/v6_distill_pipeline.py \
+  --data_dir data/dataset_v5 \
+  --out_dir checkpoints_v6 \
+  --stage students \
+  --student_epochs 18
+```
+
+軽量ローカル学習スクリプト（`scripts/train.py`）：
 ```bash
 python scripts/train.py \
   --data_dir data/dataset_v5 \
@@ -146,9 +157,9 @@ python scripts/train.py \
 **ONNX FP32/FP16** および **Apple CoreML FP16** へのエクスポート：
 ```bash
 python scripts/export_models.py \
-  --ckpt checkpoints_v5/v5_mnv3.pt \
+  --ckpt checkpoints_v6/student_mnv4_medium.pt \
   --out_dir models \
-  --tag v5_mnv3
+  --tag v6_mnv4_medium
 ```
 *（Linux / Windows 環境では `--skip_coreml` を付けてください。）*
 
@@ -167,21 +178,28 @@ python scripts/export_models.py \
 
 ```text
 esp32-ir-finger-tracker/
-├── run_live.py                         # PyTorch不要のライブ推論ツール（右手 / 左手 / 両手 + UDP）
+├── run_live.py                         # PyTorch不要のライブ推論ツール（右手 / 左手 / 両手 + 自動ルーティング + UDP）
 ├── quest3_hand/
 │   ├── model.py                        # Quest3HandV5Net + ONNX / CoreML エクスポートラッパー
-│   ├── filtering.py                    # VelocityAdaptiveSpring 速度適応スプリングフィルタ
+│   ├── filtering.py                    # P0 スプレイゲーティング・sigma 校正・VelocityAdaptiveSpring
 │   ├── kinematics.py                   # 符号付き矢状面屈曲角・ジンバルロック回避 3D FK・描画
 │   └── augment.py                      # IR 前景セグメンテーション & GPU ドメインランダム化
+├── training/
+│   ├── v6_distill_pipeline.py          # V6 学習・物理ドメインランダム化・教師蒸留パイプライン
+│   ├── Quest3_Hand_V6_Colab_A100.ipynb # Google Colab A100 用ノートブック
+│   └── V6_H100_Resume.ipynb            # Colab H100 レジューム学習ノートブック
 ├── scripts/
-│   ├── train.py                        # V5 マルチタスク学習パイプライン
+│   ├── train.py                        # 軽量ローカル学習スクリプト
 │   ├── export_models.py                # ONNX FP32/FP16 & Apple CoreML FP16 変換ツール
+│   ├── verify_p0_runtime.py            # P0 ランタイム自動回帰テスト
 │   └── udp_receiver_demo.py            # 最小 UDP JSON 受信サンプル
 ├── firmware/
 │   └── esp32_quest3_handcam/           # 露出固定・高FPS ESP32-S3 / ESP32-CAM ファームウェア
 ├── models/
-│   ├── quest3_hand_v6_mnv4_medium_fp16.onnx   # クロスプラットフォーム FP16 ONNX 重み（17.4 MB）
-│   └── quest3_hand_v6_mnv4_medium.mlpackage/  # Apple Silicon CoreML FP16 重み（17.3 MB）
+│   ├── quest3_hand_v6_mnv4_medium_fp16.onnx   # V6 主力 FP16 ONNX 重み（17.4 MB）
+│   ├── quest3_hand_v6_mnv4_medium.mlpackage/  # V6 主力 Apple CoreML FP16 重み（17.3 MB）
+│   ├── quest3_hand_v6_mnv3_large_fp16.onnx    # V6 CPU両手高速 FP16 ONNX 重み（9.3 MB）
+│   └── quest3_hand_v6_mnv3_large.mlpackage/   # V6 超軽量 Apple CoreML FP16 重み（9.2 MB）
 └── assets/                             # プレビュー画像 & 5秒サンプル IR 動画
 ```
 

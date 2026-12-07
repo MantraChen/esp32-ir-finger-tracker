@@ -12,17 +12,25 @@ env/
 Thumbs.db
 .vscode/
 .idea/
+.ipynb_checkpoints/
 
-# Training datasets, checkpoints & local logs
+# Private datasets, raw recordings, checkpoints & local reports (NEVER commit!)
 /data/
+/raw_data/
 /checkpoints*/
 /reports*/
+/archive/
+/releases/
 *.pt
 *.pth
 *.npz
 *.npy
+*.jsonl
 *.zip
+*.tar
 *.tar.gz
 *.mov
 *.avi
+*.mkv
+*.mp4
 !assets/sample_e1_5s.mp4

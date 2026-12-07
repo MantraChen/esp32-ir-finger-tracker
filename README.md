@@ -91,7 +91,7 @@ python scripts/udp_receiver_demo.py --port 9000
 
 ```mermaid
 flowchart LR
-    A["IR Frame (192x256)<br/>+ CoordConv (X, Y)"] --> B["MobileNetV3-Large<br/>Multi-Scale FPN (24x32)"]
+    A["IR Frame (192x256)<br/>+ CoordConv (X, Y)"] --> B["MobileNetV4-Medium / MNV3-Large<br/>Multi-Scale FPN (24x32)"]
     B --> C["4-Finger Spatial Attention<br/>(Index / Middle / Ring / Pinky)"]
     C --> D["4-Token Transformer<br/>FingerInteractionBlock"]
     D --> E["Visual-Direct Head<br/>(Zero-Lag Raw Pose)"]
@@ -129,12 +129,23 @@ Trained on **25 takes (66,492 frames)** of dual-view (iPhone + Mac) **WiLoR** 3D
 
 ## Training & Exporting Your Own Model
 
+> **Privacy note**: Raw recordings and training datasets are **not** distributed in this repository. Only training code, firmware, runtime, and pre-trained deployment models are included.
+
 Install full training dependencies:
 ```bash
 pip install -r requirements-train.txt
 ```
 
-Train `Quest3HandV5Net` on prepared `.npz` takes:
+Train **V6 (`MobileNetV4-Medium` / `MobileNetV3-Large`)** with full physics domain randomization & optional bidirectional teacher distillation (local GPU or Google Colab A100/H100 — see `training/Quest3_Hand_V6_Colab_A100.ipynb`):
+```bash
+python training/v6_distill_pipeline.py \
+  --data_dir data/dataset_v5 \
+  --out_dir checkpoints_v6 \
+  --stage students \
+  --student_epochs 18
+```
+
+Or run the lightweight single-stage local trainer (`scripts/train.py`):
 ```bash
 python scripts/train.py \
   --data_dir data/dataset_v5 \
@@ -146,9 +157,9 @@ python scripts/train.py \
 Export checkpoint to cross-platform **ONNX FP32/FP16** and **Apple CoreML FP16**:
 ```bash
 python scripts/export_models.py \
-  --ckpt checkpoints_v5/v5_mnv3.pt \
+  --ckpt checkpoints_v6/student_mnv4_medium.pt \
   --out_dir models \
-  --tag v5_mnv3
+  --tag v6_mnv4_medium
 ```
 *(Add `--skip_coreml` on Linux/Windows machines.)*
 
@@ -167,21 +178,28 @@ See [firmware/esp32_quest3_handcam/esp32_quest3_handcam.ino](firmware/esp32_ques
 
 ```text
 esp32-ir-finger-tracker/
-├── run_live.py                         # Zero-PyTorch live tracker (Right / Left / Dual + UDP)
+├── run_live.py                         # Zero-PyTorch live tracker (Right / Left / Dual + auto routing + UDP)
 ├── quest3_hand/
 │   ├── model.py                        # Quest3HandV5Net + ONNX / CoreML export wrappers
-│   ├── filtering.py                    # VelocityAdaptiveSpring critically damped filter
+│   ├── filtering.py                    # P0 splay curl-gating, sigma calibration & VelocityAdaptiveSpring
 │   ├── kinematics.py                   # Signed sagittal flexion, gimbal-lock-free 3D FK & renderer
 │   └── augment.py                      # IR foreground segmentation & GPU domain randomization
+├── training/
+│   ├── v6_distill_pipeline.py          # V6 training, physics domain randomization & teacher distillation pipeline
+│   ├── Quest3_Hand_V6_Colab_A100.ipynb # Ready-to-run Google Colab A100 training notebook
+│   └── V6_H100_Resume.ipynb            # Resumable Colab H100 training notebook
 ├── scripts/
-│   ├── train.py                        # V5 multi-objective training pipeline
+│   ├── train.py                        # Lightweight local multi-objective training script
 │   ├── export_models.py                # ONNX FP32/FP16 & Apple CoreML FP16 exporter
+│   ├── verify_p0_runtime.py            # Automated P0 runtime regression test suite
 │   └── udp_receiver_demo.py            # Minimal UDP JSON client example
 ├── firmware/
 │   └── esp32_quest3_handcam/           # Lock-exposure ESP32-S3 / ESP32-CAM firmware
 ├── models/
-│   ├── quest3_hand_v6_mnv4_medium_fp16.onnx   # Cross-platform FP16 ONNX weights (17.4 MB)
-│   └── quest3_hand_v6_mnv4_medium.mlpackage/  # Apple Silicon CoreML FP16 weights (17.3 MB)
+│   ├── quest3_hand_v6_mnv4_medium_fp16.onnx   # V6 flagship FP16 ONNX weights (17.4 MB)
+│   ├── quest3_hand_v6_mnv4_medium.mlpackage/  # V6 flagship Apple CoreML FP16 weights (17.3 MB)
+│   ├── quest3_hand_v6_mnv3_large_fp16.onnx    # V6 pure-CPU dual-hand FP16 ONNX weights (9.3 MB)
+│   └── quest3_hand_v6_mnv3_large.mlpackage/   # V6 ultra-light Apple CoreML FP16 weights (9.2 MB)
 └── assets/                             # Preview images & 5s built-in IR demo clip
 ```
 
