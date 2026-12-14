@@ -18,6 +18,27 @@ DEFAULT_SIGMA_TAU = {
     "mnv3": 1.90,
 }
 
+# Empirically Pareto-audited spring presets (E1+E2 holdout benchmark):
+#   - ultra_low : ~30 ms lag, minimal peak loss (6.16 deg) — competitive VR / fast flicks
+#   - balanced  : ~55 ms lag, lowest MAE (4.11 deg), beats legacy default on all 3 metrics
+#   - default   : ~80 ms lag (legacy V6 baseline)
+#   - cinematic : ~90 ms lag, lowest static hold jitter (0.64 deg RMS) — video recording
+SPRING_PRESETS = {
+    "ultra_low": {"omega_base": 52.0, "omega_max": 76.0, "zeta": 0.75},
+    "balanced":  {"omega_base": 52.0, "omega_max": 76.0, "zeta": 1.20},
+    "default":   {"omega_base": 28.0, "omega_max": 48.0, "zeta": 1.00},
+    "cinematic": {"omega_base": 28.0, "omega_max": 48.0, "zeta": 1.20},
+}
+
+
+def make_spring(preset: str = "balanced", sigma_tau_ref: float = 1.60, **overrides) -> "VelocityAdaptiveSpring":
+    """Create a VelocityAdaptiveSpring from a named Pareto preset."""
+    if preset not in SPRING_PRESETS:
+        raise ValueError(f"Unknown spring preset '{preset}'. Choose from: {list(SPRING_PRESETS)}")
+    cfg = dict(SPRING_PRESETS[preset])
+    cfg.update(overrides)
+    return VelocityAdaptiveSpring(sigma_tau_ref=sigma_tau_ref, **cfg)
+
 
 def calibrate_sigma(
     sigma_deg: np.ndarray,

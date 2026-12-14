@@ -14,6 +14,13 @@ Thumbs.db
 .idea/
 .ipynb_checkpoints/
 
+# PlatformIO / ESP-IDF build artifacts
+.pio/
+managed_components/
+dependencies.lock
+sdkconfig.*
+!sdkconfig.defaults
+
 # Private datasets, raw recordings, checkpoints & local reports (NEVER commit!)
 /data/
 /raw_data/
